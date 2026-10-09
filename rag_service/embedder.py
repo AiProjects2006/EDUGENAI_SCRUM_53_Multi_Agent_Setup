@@ -1,23 +1,50 @@
-"""Embedding adapters with lazy optional-dependency loading."""
-
-from __future__ import annotations
-
+"""Paced Gemini Embedding 2 adapter. Limits are shared within one Python process."""
+import logging
+import math
 import os
-from dataclasses import dataclass, field
-from typing import Any, Iterable, Sequence
+import random
+import re
+import threading
+import time
 
+
+log = logging.getLogger(__name__)
+_GATE = threading.Lock()
+_NEXT_CALL = 0.0
 
 class EmbeddingError(RuntimeError):
-    """Base error for embedding-related failures."""
+    """Base error for embedding failures."""
+    pass
 
 
 class EmbeddingDependencyError(EmbeddingError):
-    """Raised when an optional embedding dependency is unavailable."""
+    """An optional embedding dependency is unavailable."""
+    pass
 
 
 class EmbeddingConfigurationError(EmbeddingError):
-    """Raised when embedder configuration is incomplete."""
+    """Embedding configuration is missing or invalid."""
+    pass
 
+class EmbeddingRateLimitError(EmbeddingError):
+    """Retries exhausted; successfully saved chunks can be reused."""
+
+
+def _pace(interval):
+    global _NEXT_CALL
+    with _GATE:
+        now = time.monotonic()
+        delay = max(0.0, _NEXT_CALL - now)
+        _NEXT_CALL = max(now, _NEXT_CALL) + interval
+    if delay:
+        time.sleep(delay)
+
+
+def _retry_delay(exc, attempt):
+    # Google's message includes e.g. 'Please retry in 16.704s'.
+    match = re.search(r'retry in\s+([\d.]+)s', str(exc), re.I)
+    suggested = float(match.group(1)) if match else 0.0
+    return max(suggested + 1.0, min(60.0, 2 ** (attempt + 1))) + random.uniform(0, 1)
 
 class BaseEmbedder:
     """Common interface for embedding providers."""
@@ -27,189 +54,98 @@ class BaseEmbedder:
     def embed(self, text: str) -> list[float]:
         return self.embed_texts([text])[0]
 
-    def embed_texts(self, texts: Sequence[str]) -> list[list[float]]:
-        raise NotImplementedError
-
-    @staticmethod
-    def _validate_texts(texts: Sequence[str] | Iterable[str]) -> list[str]:
-        values = list(texts)
-        if not values:
-            return []
-        if not all(isinstance(item, str) for item in values):
-            raise TypeError("All inputs for embedding must be strings.")
-        return values
-
-
-@dataclass(slots=True)
-class OpenAIEmbedder(BaseEmbedder):
-    model_name: str = "gemini-embedding-2"
-    api_key: str | None = None
-    organization: str | None = None
-    _client: Any = field(default=None, init=False, repr=False)
-
-    def _get_client(self) -> Any:
-        if self._client is not None:
-            return self._client
-        try:
-            from openai import OpenAI
-        except ImportError as exc:
-            raise EmbeddingDependencyError(
-                "OpenAI embeddings require the 'openai' package. Install it with `pip install openai`."
-            ) from exc
-
-        api_key = self.api_key or os.getenv("OPENAI_API_KEY")
-        if not api_key:
-            raise EmbeddingConfigurationError(
-                "OpenAI API key not configured. Pass api_key or set OPENAI_API_KEY."
-            )
-
-        client_kwargs: dict[str, Any] = {"api_key": api_key}
-        if self.organization:
-            client_kwargs["organization"] = self.organization
-        self._client = OpenAI(**client_kwargs)
-        return self._client
-
-    def embed_texts(self, texts: Sequence[str]) -> list[list[float]]:
-        payload = self._validate_texts(texts)
-        if not payload:
-            return []
-        response = self._get_client().embeddings.create(model=self.model_name, input=payload)
-        return [list(item.embedding) for item in response.data]
-
-
-@dataclass(slots=True)
-class GeminiEmbedder(BaseEmbedder):
-    model_name: str = "gemini-embedding-2"
-    api_key: str | None = None
-    _client: Any = field(default=None, init=False, repr=False)
-    _legacy_client: Any = field(default=None, init=False, repr=False)
-
-    def _get_modern_client(self) -> Any:
-        if self._client is not None:
-            return self._client
-        try:
-            from google import genai
-        except ImportError:
-            return None
-
-        api_key = self.api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-        if not api_key:
-            raise EmbeddingConfigurationError(
-                "Gemini API key not configured. Pass api_key or set GEMINI_API_KEY/GOOGLE_API_KEY."
-            )
-        self._client = genai.Client(api_key=api_key)
-        return self._client
-
-    def _get_legacy_client(self) -> Any:
-        if self._legacy_client is not None:
-            return self._legacy_client
-        try:
-            import google.generativeai as legacy_genai
-        except ImportError as exc:
-            raise EmbeddingDependencyError(
-                "Gemini embeddings require 'google-genai' or 'google-generativeai'."
-            ) from exc
-
-        api_key = self.api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-        if not api_key:
-            raise EmbeddingConfigurationError(
-                "Gemini API key not configured. Pass api_key or set GEMINI_API_KEY/GOOGLE_API_KEY."
-            )
-        legacy_genai.configure(api_key=api_key)
-        self._legacy_client = legacy_genai
-        return self._legacy_client
-
-    def embed_texts(self, texts: Sequence[str]) -> list[list[float]]:
-        payload = self._validate_texts(texts)
-        if not payload:
-            return []
-
-        # Use legacy client for batch embedding (more reliable)
-        legacy_client = self._get_legacy_client()
-        vectors: list[list[float]] = []
-        
-        try:
-            # Try batch embedding first with legacy client
-            response = legacy_client.embed_content(model=self.model_name, content=payload)
-            if isinstance(response, dict):
-                embeddings = response.get("embedding")
-            else:
-                embeddings = getattr(response, "embedding", None)
-            
-            # If batch embedding worked, return it
-            if embeddings and isinstance(embeddings, list) and len(embeddings) == len(payload):
-                if isinstance(embeddings[0], list):
-                    return embeddings
-        except Exception:
-            pass  # Fall back to per-item embedding
-        
-        # Fall back to per-item embedding (guaranteed to work)
-        for text in payload:
-            try:
-                response = legacy_client.embed_content(model=self.model_name, content=text)
-                if isinstance(response, dict):
-                    embedding = response.get("embedding")
-                else:
-                    embedding = getattr(response, "embedding", None)
-                if embedding is None:
-                    raise EmbeddingError(f"Gemini embedding response did not include an embedding vector for text: {text[:50]}...")
-                vectors.append(list(embedding))
-            except Exception as e:
-                raise EmbeddingError(f"Failed to embed text: {str(e)}") from e
-        
-        return vectors
-
-
-@dataclass(slots=True)
-class LocalEmbedder(BaseEmbedder):
-    model_name: str = "all-MiniLM-L6-v2"
-    normalize_embeddings: bool = False
-    _model: Any = field(default=None, init=False, repr=False)
-
-    def _get_model(self) -> Any:
-        if self._model is not None:
-            return self._model
-        try:
-            from sentence_transformers import SentenceTransformer
-        except ImportError as exc:
-            raise EmbeddingDependencyError(
-                "Local embeddings require 'sentence-transformers'. Install it with `pip install sentence-transformers`."
-            ) from exc
-
-        self._model = SentenceTransformer(self.model_name)
-        return self._model
-
-    def embed_texts(self, texts: Sequence[str]) -> list[list[float]]:
-        payload = self._validate_texts(texts)
-        if not payload:
-            return []
-        embeddings = self._get_model().encode(
-            payload,
-            normalize_embeddings=self.normalize_embeddings,
-            convert_to_numpy=False,
+    def embed_texts(self, texts: list[str]) -> list[list[float]]:
+        raise NotImplementedError(
+            "Embedding providers must implement embed_texts()."
         )
-        return [list(vector) for vector in embeddings]
+
+    def _validate_texts(self, texts: list[str]) -> list[str]:
+        """Validate and clean input texts."""
+        if not texts:
+            raise ValueError("texts list cannot be empty.")
+        if not all(isinstance(t, str) for t in texts):
+            raise TypeError("All texts must be strings.")
+        return texts
+
+class PacedGeminiEmbedder(BaseEmbedder):
+    model_name = 'gemini-embedding-2'
+    # Change this when the model or document/query formatting changes.
+    index_signature = 'gemini-embedding-2-retrieval-prefix-v1'
+
+    def __init__(self, api_key=None, requests_per_minute=50, max_retries=5):
+        if not 1 <= requests_per_minute <= 100:
+            raise ValueError('requests_per_minute must be between 1 and 100.')
+        if not 0 <= max_retries <= 10:
+            raise ValueError('max_retries must be between 0 and 10.')
+        self.api_key = api_key
+        self.interval = 60.0 / requests_per_minute
+        self.max_retries = max_retries
+        self._client = None
+
+    def _get_client(self):
+        if self._client is None:
+            from google import genai
+            from google.genai import types
+            key = self.api_key or os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY')
+            if not key:
+                raise EmbeddingConfigurationError('Set GEMINI_API_KEY or GOOGLE_API_KEY.')
+            # This adapter owns retries, avoiding nested SDK retry loops.
+            self._client = genai.Client(api_key=key, http_options=types.HttpOptions(
+                timeout=60000, retry_options=types.HttpRetryOptions(attempts=1)))
+        return self._client
+
+    def _embed_one(self, text):
+        client = self._get_client()
+        for attempt in range(self.max_retries + 1):
+            _pace(self.interval)
+            try:
+                response = client.models.embed_content(model=self.model_name, contents=text)
+            except Exception as exc:
+                code = getattr(exc, 'code', None)
+                if str(code) not in {'429', '500', '502', '503', '504'}:
+                    raise EmbeddingError('Embedding request failed; inspect the chained exception.') from exc
+                if attempt == self.max_retries:
+                    error = EmbeddingRateLimitError if str(code) == '429' else EmbeddingError
+                    raise error('Embedding retries exhausted. Retry later to resume indexing.') from exc
+                delay = _retry_delay(exc, attempt)
+                log.warning('Embedding HTTP %s; retrying in %.1f seconds', code, delay)
+                time.sleep(delay)
+                continue
+            items = response.embeddings or []
+            if len(items) != 1 or not items[0].values:
+                raise EmbeddingError('Expected exactly one nonempty embedding per chunk.')
+            vector = [float(value) for value in items[0].values]
+            if not all(math.isfinite(value) for value in vector):
+                raise EmbeddingError('Embedding contained non-finite values.')
+            return vector
+
+    def embed_texts(self, texts):
+        return [self._embed_one(f'title: none | text: {text}')
+                for text in self._validate_texts(texts)]
+
+    def embed(self, text):
+        if not isinstance(text, str):
+            raise TypeError('Query must be a string.')
+        return self._embed_one(f'task: search result | query: {text}')
 
 
-def create_embedder(provider: str, **kwargs: Any) -> BaseEmbedder:
-    """Create an embedder instance for the selected provider."""
-    normalized = provider.strip().lower()
-    if normalized in {"openai", "open-ai"}:
-        return OpenAIEmbedder(**kwargs)
-    if normalized in {"gemini", "google", "google-genai"}:
-        return GeminiEmbedder(**kwargs)
-    if normalized in {"local", "sentence-transformer", "sentence-transformers"}:
-        return LocalEmbedder(**kwargs)
-    raise ValueError(f"Unsupported embedding provider: {provider!r}")
-
-
-__all__ = [
-    "BaseEmbedder",
-    "EmbeddingConfigurationError",
-    "EmbeddingDependencyError",
-    "EmbeddingError",
-    "GeminiEmbedder",
-    "LocalEmbedder",
-    "OpenAIEmbedder",
-    "create_embedder",
-]
+def create_embedder(provider: str = "gemini", **config) -> BaseEmbedder:
+    """
+    Factory function to create embedder instances.
+    
+    Args:
+        provider: Type of embedder ("gemini", "openai", "local")
+        **config: Configuration options for the embedder
+        
+    Returns:
+        BaseEmbedder instance
+    """
+    provider = provider.lower().strip() if provider else "gemini"
+    
+    if provider == "gemini":
+        return PacedGeminiEmbedder(**config)
+    else:
+        raise ValueError(
+            f"Unsupported embedder provider: {provider}. "
+            f"Supported: 'gemini'"
+        )

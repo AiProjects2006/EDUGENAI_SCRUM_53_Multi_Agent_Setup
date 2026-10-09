@@ -98,38 +98,10 @@ class RAGAgent:
         return self._store_chunks(chunks, base_id)
 
     def index_documents(self, documents: Sequence[str | Mapping[str, Any]]) -> list[str]:
-        all_chunks: list[TextChunk] = []
-        chunk_ids: list[str] = []
+        chunk_ids = []
         for document in documents:
             text, metadata, document_id = self._coerce_document(document)
-            chunks = self.chunk_text(text, metadata=metadata)
-            if not chunks:
-                continue
-            ids = [f"{document_id}::{chunk.index}" for chunk in chunks]
-            chunk_ids.extend(ids)
-            all_chunks.extend(chunks)
-
-        if not all_chunks:
-            return []
-
-        texts = [chunk.content for chunk in all_chunks]
-        metadatas = [self._enrich_metadata(chunk) for chunk in all_chunks]
-        embeddings = self._get_embedder().embed_texts(texts)
-        
-        # Ensure we have embeddings for all chunks
-        if len(embeddings) != len(texts):
-            raise ValueError(
-                f"Embedding mismatch: expected {len(texts)} embeddings but got {len(embeddings)}. "
-                f"This usually means some texts failed to embed. Try checking your API key and network connection."
-            )
-        
-        self._get_vector_store().upsert(
-            chunk_ids,
-            documents=texts,
-            embeddings=embeddings,
-            metadatas=metadatas,
-        )
-        self._get_vector_store().persist()
+            chunk_ids.extend(self.index_text(text, metadata=metadata, document_id=document_id))
         return chunk_ids
 
     def retrieve(
@@ -175,32 +147,30 @@ class RAGAgent:
         return [self._to_retrieved_chunk(result) for result in results]
 
     def _store_chunks(self, chunks: Sequence[TextChunk], base_id: str) -> list[str]:
+        """Save each completed chunk immediately and resume by stable ID.
+
+        Callers must use a new base_id when content/chunking/embedding changes.
+        The supplied PDF strategy builds that ID from a content/config hash.
+        """
+        import logging
+        log = logging.getLogger(__name__)
         ids = [f"{base_id}::{chunk.index}" for chunk in chunks]
-        texts = [chunk.content for chunk in chunks]
-        metadatas = [self._enrich_metadata(chunk) for chunk in chunks]
-        
-        # Get embeddings
-        embeddings = self._get_embedder().embed_texts(texts)
-        
-        # Ensure we have embeddings for all chunks
-        if len(embeddings) != len(texts):
-            raise ValueError(
-                f"Embedding mismatch: expected {len(texts)} embeddings but got {len(embeddings)}. "
-                f"This usually means some texts failed to embed. Try checking your API key and network connection."
-            )
-        
-        # Validate embeddings are not empty
-        if not embeddings:
-            raise ValueError("No embeddings generated for chunks. Check if texts are empty.")
-        
-        # Store in vector database
-        self._get_vector_store().upsert(
-            ids,
-            documents=texts,
-            embeddings=embeddings,
-            metadatas=metadatas,
-        )
-        self._get_vector_store().persist()
+        store = self._get_vector_store()
+        collection = store._get_collection()
+        existing = set()
+        for offset in range(0, len(ids), 200):
+            response = collection.get(ids=ids[offset:offset + 200], include=["metadatas"])
+            existing.update(response["ids"])
+        log.info("PDF chunks: %s total, %s already indexed", len(ids), len(existing))
+        for item_id, chunk in zip(ids, chunks):
+            if item_id in existing:
+                continue
+            vectors = self._get_embedder().embed_texts([chunk.content])
+            if len(vectors) != 1 or not vectors[0]:
+                raise ValueError("Expected one nonempty embedding for this chunk.")
+            store.upsert([item_id], documents=[chunk.content], embeddings=vectors,
+                         metadatas=[self._enrich_metadata(chunk)])
+            store.persist()
         return ids
 
     def _get_embedder(self) -> BaseEmbedder:
