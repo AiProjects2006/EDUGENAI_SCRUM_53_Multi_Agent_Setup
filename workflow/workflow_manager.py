@@ -56,42 +56,44 @@ class WorkflowManager:
         # Question Generation Agent
         #print("========== Question Generation Agent ==========")
 
-        # Select Strategy
-        if activity_type == "MCQ":
+        # Select Strategy (supporting standard enums and formatted strings)
+        norm_type = "".join(c for c in str(activity_type).upper() if c.isalnum())
+        if norm_type in ["MCQ", "QUIZ", "TIMEDQUIZ"]:
             self.question_agent.strategy = MCQStrategy()
 
-        elif activity_type == "FillInTheBlanks":
+        elif norm_type in ["FILLINTHEBLANKS", "FILLBLANK", "FILLBLANKS"]:
             self.question_agent.strategy = FillBlankStrategy()
 
-        elif activity_type == "Matching":
+        elif norm_type in ["MATCHING", "MATCHTHEFOLLOWING"]:
             self.question_agent.set_strategy(MatchingStrategy())
 
-        elif activity_type == "Sorting":
+        elif norm_type in ["SORTING"]:
             self.question_agent.set_strategy(SortingStrategy())
 
-        elif activity_type == "DragDrop":
+        elif norm_type in ["DRAGDROP", "DRAGANDDROP"]:
             self.question_agent.set_strategy(DragDropStrategy())
 
-        elif activity_type == "Poll":
+        elif norm_type in ["POLL"]:
             self.question_agent.set_strategy(PollStrategy())
 
-        elif activity_type == "TRUE_FALSE":
+        elif norm_type in ["TRUEFALSE", "TF"]:
             self.question_agent.strategy = TrueFalseStrategy()
 
-        elif activity_type == "ShortAnswer":
+        elif norm_type in ["SHORTANSWER", "STRUCTUREDESSAY", "ESSAY", "CHALLENGEQUIZ"]:
             self.question_agent.set_strategy(ShortAnswerStrategy())
 
-        elif activity_type == "Hotspot":
+        elif norm_type in ["HOTSPOT", "HOTSPOTACTIVITY"]:
             self.question_agent.set_strategy(HotspotStrategy())
 
-        elif activity_type == "ProblemSolving":
+        elif norm_type in ["PROBLEMSOLVING", "PROBLEMSOLVINGEXERCISE"]:
             self.question_agent.set_strategy(ProblemSolvingStrategy())
 
-        elif activity_type == "ApplicationBased":
+        elif norm_type in ["APPLICATIONBASED", "APPLICATION", "APPLICATIONBASEDQUESTIONS"]:
             self.question_agent.set_strategy(ApplicationBasedStrategy())
 
         else:
-            raise ValueError(f"Unsupported activity type: {activity_type}")
+            # Fallback to MCQ rather than failing
+            self.question_agent.strategy = MCQStrategy()
 
         questions = self.question_agent.generate(
             analysis,

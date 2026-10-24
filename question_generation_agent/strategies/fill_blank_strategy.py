@@ -4,7 +4,10 @@ import json
 
 class FillBlankStrategy(QuestionStrategy):
 
-    def generate(self, analysis, activity_type, number_of_questions):
+    def generate(self, analysis, number_of_questions=5, *args, **kwargs):
+        activity_type = kwargs.get('activity_type', 'Fill in the Blank')
+        if args and isinstance(args[0], str):
+            activity_type = args[0]
         prompt = f"""
 You are an expert instructional designer creating Fill in the Blank questions.
 

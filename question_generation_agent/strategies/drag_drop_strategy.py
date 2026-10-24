@@ -9,7 +9,7 @@ class DragDropStrategy(QuestionStrategy):
     def generate(self, analysis, number_of_questions):
 
         prompt = f"""
-Generate {number_of_questions} drag-and-drop educational activities
+Generate {number_of_questions} sequential drag-and-drop educational ordering activities
 using the following lesson content:
 
 {analysis}
@@ -20,19 +20,13 @@ Use exactly this structure:
 
 [
   {{
-    "question": "Drag each item to the correct category.",
-    "items": [
-      {{"id": "1", "text": "Carbon dioxide"}},
-      {{"id": "2", "text": "Oxygen"}}
-    ],
-    "targets": [
-      {{"id": "input", "text": "Input"}},
-      {{"id": "product", "text": "Product"}}
-    ],
-    "answers": {{
-      "1": "input",
-      "2": "product"
-    }}
+    "question": "Arrange the following stages in the correct chronological order:",
+    "itemsToOrder": [
+      "Step 1: First essential process",
+      "Step 2: Second intermediate stage",
+      "Step 3: Third development step",
+      "Step 4: Final output and result"
+    ]
   }}
 ]
 

@@ -9,3 +9,5 @@ google-auth
 pymupdf
 chromadb
 mcp
+redis
+python-multipart
