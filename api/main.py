@@ -76,8 +76,11 @@ def health():
     response_model=ActivityResponse
 )
 def generate_activity(request: ActivityRequest):
-    # 1. Check Redis Cache
-    cache_key = f"ai:activity:{request.subject.strip().lower()}:{request.topic.strip().lower()}:{request.activityType.strip().upper()}:{request.numberOfQuestions}"
+    grade = request.gradeLevel or "GRADE_3"
+    difficulty = request.difficultyLevel or "EASY"
+
+    # 1. Check Redis Cache (keyed by subject, topic, activityType, grade, difficulty, question count)
+    cache_key = f"ai:activity:{request.subject.strip().lower()}:{request.topic.strip().lower()}:{request.activityType.strip().upper()}:{grade.strip().upper()}:{difficulty.strip().upper()}:{request.numberOfQuestions}"
     if redis_client:
         try:
             cached_val = redis_client.get(cache_key)
@@ -88,27 +91,34 @@ def generate_activity(request: ActivityRequest):
         except Exception as e:
             log.warning(f"Redis cache read error: {e}")
 
-    # 2. Retrieve lesson content (Google Drive via MCP, with intelligent AI fallback)
+    # 2. Retrieve lesson content (Google Drive via MCP by Grade & Subject folder, with intelligent AI fallback)
     lesson = request.lessonContent
     if not lesson or not str(lesson).strip():
         try:
             file_id = search_pdf(
                 request.subject,
-                request.topic
+                request.topic,
+                grade=grade
             )
             lesson = read_google_drive(file_id)
+            log.info(f"Retrieved lesson content from Google Drive (file_id: {file_id}, length: {len(lesson)} chars)")
         except Exception as e:
-            log.info(f"Drive search note: {e}. Synthesizing lesson content via AI fallback.")
+            log.info(f"Drive search note: {e}. Synthesizing lesson content via AI fallback for {grade} {request.subject} - {request.topic} ({difficulty}).")
             lesson = ask_llm(
-                f"Provide comprehensive, accurate educational lesson content for school students on subject '{request.subject}', topic '{request.topic}'. "
+                f"Provide comprehensive, accurate educational lesson content for {grade} school students on subject '{request.subject}', topic '{request.topic}'. "
+                f"The content depth, vocabulary, and concepts must match a {difficulty} difficulty level for {grade} students. "
                 f"Include main concepts, definitions, key facts, and clear explanations suitable for generating test activities."
             )
 
     # 3. Execute 4-Agent Pipeline
     questions = workflow.run(
-        lesson,
-        request.activityType,
-        request.numberOfQuestions
+        lesson=lesson,
+        activity_type=request.activityType,
+        number_of_questions=request.numberOfQuestions,
+        grade_level=grade,
+        difficulty_level=difficulty,
+        subject=request.subject,
+        topic=request.topic
     )
 
     for q in questions:

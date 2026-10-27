@@ -1,0 +1,311 @@
+{
+  "info": {
+    "_postman_id": "39bdb31f-8b88-4261-8b61-ec8b13082bb0",
+    "name": "EDUGENAI - Multi-Agent AI Service",
+    "description": "Collection for testing the EDUGENAI Multi-Agent AI Service (EDUGENAI_SCRUM_53_Multi_Agent_Setup). Features Google Drive folder & grade level resolution (ICT, Mathematics, Environmental Studies for Grades 3, 4, 5) and the 4-Agent Pipeline.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Status Checks",
+      "item": [
+        {
+          "name": "Root - Welcome & Redis Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": ["{{baseUrl}}"],
+              "path": [""]
+            },
+            "description": "Checks basic service availability and whether Redis cache is connected."
+          },
+          "response": []
+        },
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Returns status UP and Redis connection state."
+          },
+          "response": []
+        },
+        {
+          "name": "OpenAPI Documentation Spec",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/openapi.json",
+              "host": ["{{baseUrl}}"],
+              "path": ["openapi.json"]
+            },
+            "description": "FastAPI OpenAPI schema definition."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Question Generation (Grade & Subject Folders)",
+      "item": [
+        {
+          "name": "Generate MCQ - ICT Grade 3 (User Test Case)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"ICT\",\n  \"topic\": \"Plants\",\n  \"activityType\": \"MCQ\",\n  \"numberOfQuestions\": 2,\n  \"difficultyLevel\": \"EASY\",\n  \"gradeLevel\": \"GRADE_3\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Searches Google Drive ICT/Grade3 folder or uses AI fallback tailored for Grade 3 EASY difficulty."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate MCQ - Environmental Studies Grade 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Environmental studies\",\n  \"topic\": \"Water Purification\",\n  \"activityType\": \"MCQ\",\n  \"numberOfQuestions\": 3,\n  \"difficultyLevel\": \"MEDIUM\",\n  \"gradeLevel\": \"GRADE_4\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Searches Google Drive Environmental_Studies/Grade4 folder."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate MCQ - Mathematica Grade 3 (Fractions)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Mathematica\",\n  \"topic\": \"Fractions\",\n  \"activityType\": \"MCQ\",\n  \"numberOfQuestions\": 3,\n  \"difficultyLevel\": \"EASY\",\n  \"gradeLevel\": \"GRADE_3\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Searches Google Drive Mathematics/Grade3 folder where textbook is stored."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Fill in the Blanks - ICT Grade 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"ICT\",\n  \"topic\": \"Computer Hardware\",\n  \"activityType\": \"FillInTheBlanks\",\n  \"numberOfQuestions\": 3,\n  \"difficultyLevel\": \"MEDIUM\",\n  \"gradeLevel\": \"GRADE_4\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates fill-in-the-blank questions for Grade 4 ICT."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate True / False - Environmental Studies Grade 5",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Environmental Studies\",\n  \"topic\": \"Ecosystems and Food Webs\",\n  \"activityType\": \"TRUE_FALSE\",\n  \"numberOfQuestions\": 3,\n  \"difficultyLevel\": \"HARD\",\n  \"gradeLevel\": \"GRADE_5\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates True/False questions for Grade 5 Environmental Studies."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Short Answer - ICT Grade 5",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"ICT\",\n  \"topic\": \"Internet Safety\",\n  \"activityType\": \"ShortAnswer\",\n  \"numberOfQuestions\": 2,\n  \"difficultyLevel\": \"MEDIUM\",\n  \"gradeLevel\": \"GRADE_5\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates open short-answer questions with expected keywords."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Activity with Custom Lesson Content",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"ICT\",\n  \"topic\": \"Digital Devices\",\n  \"activityType\": \"MCQ\",\n  \"numberOfQuestions\": 2,\n  \"difficultyLevel\": \"EASY\",\n  \"gradeLevel\": \"GRADE_3\",\n  \"lessonContent\": \"A computer is an electronic machine that takes input from users through devices like a keyboard and mouse, processes it using the CPU, and displays output on a monitor.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Passes custom text in lessonContent directly to Content Analysis agent."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Answer Evaluation (Evaluation Agent)",
+      "item": [
+        {
+          "name": "Evaluate Student Answer - Correct",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_answer\": \"Plants use sunlight to make food\",\n  \"correct_answer\": \"Plants use sunlight to make food\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/evaluate-answer",
+              "host": ["{{baseUrl}}"],
+              "path": ["evaluate-answer"]
+            },
+            "description": "Evaluates student response against the reference answer."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Google Drive & Content Upload",
+      "item": [
+        {
+          "name": "Get Supported Drive Folders & Structure",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/drive-folders",
+              "host": ["{{baseUrl}}"],
+              "path": ["drive-folders"]
+            },
+            "description": "Returns supported subjects (Mathematics, Environmental Studies, ICT) and mapped Google Drive grade folders (Grade 3, Grade 4, Grade 5)."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload PDF to Google Drive Folder (Multipart)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "subject",
+                  "value": "ICT",
+                  "type": "text"
+                },
+                {
+                  "key": "grade",
+                  "value": "Grade 3",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/upload-pdf",
+              "host": ["{{baseUrl}}"],
+              "path": ["upload-pdf"]
+            },
+            "description": "Uploads a PDF curriculum document to the designated Google Drive subject & grade folder."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

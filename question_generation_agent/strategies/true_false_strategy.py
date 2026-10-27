@@ -7,18 +7,24 @@ class TrueFalseStrategy(QuestionStrategy):
 
     def generate(self, analysis, number_of_questions=5, *args, **kwargs):
         activity_type = kwargs.get('activity_type', 'True/False')
+        grade_level = kwargs.get('grade_level', 'Grade 3')
+        difficulty_level = kwargs.get('difficulty_level', 'EASY')
         if args and isinstance(args[0], str):
             activity_type = args[0]
 
         prompt = f"""
-You are an expert instructional designer creating True/False questions.
+You are an expert instructional designer creating True/False questions for school students.
 
-Generate exactly {number_of_questions} {activity_type} question(s) based ONLY on the analyzed content below.
+TARGET AUDIENCE: {grade_level} students
+DIFFICULTY LEVEL: {difficulty_level}
+
+Generate exactly {number_of_questions} {activity_type} question(s) based on the analyzed content below.
 
 ANALYZED CONTENT:
 {analysis}
 
 Rules:
+- Adapt sentence structure and vocabulary to be appropriate for {grade_level} students at {difficulty_level} difficulty.
 - Each question must be a single, clear, unambiguous factual statement (no compound or double-barreled statements).
 - Each answer must be exactly "True" or "False".
 - Include exactly two options: "True" and "False", in that order.

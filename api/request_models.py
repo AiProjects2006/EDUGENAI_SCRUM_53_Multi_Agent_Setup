@@ -3,7 +3,7 @@ from pydantic import BaseModel
 
 
 class ActivityRequest(BaseModel):
-    subject: str = "Science"
+    subject: str = "Science"    # Default if you don't send "subject"
     topic: str = "General Science"
     activityType: str = "MCQ"
     numberOfQuestions: int = 5

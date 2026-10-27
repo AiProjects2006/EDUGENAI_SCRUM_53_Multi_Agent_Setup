@@ -40,22 +40,19 @@ class WorkflowManager:
             EvaluationStrategy()
         )
 
-    def run(self, lesson, activity_type, number_of_questions):
+    def run(self, lesson, activity_type, number_of_questions, grade_level=None, difficulty_level=None, subject=None, topic=None):
         # Create fresh content analysis strategy for each request
         # This ensures RAG clears cache between different subjects
         self.content_agent.strategy = PDFAnalysisStrategy()
 
-        # Content Analysis Agent
-        #print("========== Content Analysis Agent ==========")
-
-        analysis = self.content_agent.analyze(lesson)
-
-        #print(analysis)
-        #print("--------------------------------")
+        # Content Analysis Agent with topic-aware retrieval and grade level
+        analysis = self.content_agent.analyze(
+            lesson,
+            topic=topic,
+            grade_level=grade_level
+        )
 
         # Question Generation Agent
-        #print("========== Question Generation Agent ==========")
-
         # Select Strategy (supporting standard enums and formatted strings)
         norm_type = "".join(c for c in str(activity_type).upper() if c.isalnum())
         if norm_type in ["MCQ", "QUIZ", "TIMEDQUIZ"]:
@@ -97,21 +94,18 @@ class WorkflowManager:
 
         questions = self.question_agent.generate(
             analysis,
-            number_of_questions
+            number_of_questions,
+            grade_level=grade_level or "Grade 3",
+            difficulty_level=difficulty_level or "EASY",
+            subject=subject or "",
+            topic=topic or "",
+            activity_type=activity_type
         )
 
-        #print(questions)
-        #print("--------------------------------")
-
         # Question Validation Agent
-        #print("========== Question Validation Agent ==========")
-
         validated_questions = self.validation_agent.validate(
             questions
         )
-
-        #print(validated_questions)
-        #print("--------------------------------")
 
         return validated_questions
 

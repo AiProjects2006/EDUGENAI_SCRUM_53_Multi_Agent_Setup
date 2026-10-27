@@ -6,5 +6,5 @@ class ContentAnalysisAgent:
     def set_strategy(self, strategy):
         self.strategy = strategy
 
-    def analyze(self, content):
-        return self.strategy.analyze(content)
+    def analyze(self, content, topic=None, **kwargs):
+        return self.strategy.analyze(content, topic=topic, **kwargs)

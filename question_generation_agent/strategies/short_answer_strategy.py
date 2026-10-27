@@ -4,17 +4,23 @@ import json
 
 class ShortAnswerStrategy(QuestionStrategy):
 
-    def generate(self, analysis, number_of_questions):
+    def generate(self, analysis, number_of_questions=5, *args, **kwargs):
+        grade_level = kwargs.get('grade_level', 'Grade 3')
+        difficulty_level = kwargs.get('difficulty_level', 'EASY')
 
         prompt = f"""
-You are an expert instructional designer creating short-answer educational questions.
+You are an expert instructional designer creating short-answer educational questions for school students.
 
-Generate exactly {number_of_questions} short-answer question(s) based ONLY on the following lesson content.
+TARGET AUDIENCE: {grade_level} students
+DIFFICULTY LEVEL: {difficulty_level}
+
+Generate exactly {number_of_questions} short-answer question(s) based on the following lesson content.
 
 CONTENT:
 {analysis}
 
 Rules:
+- Adapt vocabulary and question complexity to {grade_level} students at {difficulty_level} difficulty.
 - Questions must be answerable strictly from the provided content, not outside knowledge.
 - Students should be able to answer using a few words or one short sentence.
 - Avoid yes/no questions; prefer "what", "why", "how", or "explain" style questions.

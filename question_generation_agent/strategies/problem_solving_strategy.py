@@ -4,7 +4,7 @@ import json
 
 class ProblemSolvingStrategy(QuestionStrategy):
 
-    def generate(self, analysis, number_of_questions):
+    def generate(self, analysis, number_of_questions=5, *args, **kwargs):
 
         prompt = f"""
 Generate {number_of_questions} problem-solving exercises

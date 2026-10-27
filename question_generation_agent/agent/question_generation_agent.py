@@ -6,8 +6,10 @@ class QuestionGenerationAgent:
     def set_strategy(self, strategy):
         self.strategy = strategy
 
-    def generate(self, analysis, number_of_questions):
+    def generate(self, analysis, number_of_questions, *args, **kwargs):
         return self.strategy.generate(
             analysis,
-            number_of_questions
+            number_of_questions,
+            *args,
+            **kwargs
         )

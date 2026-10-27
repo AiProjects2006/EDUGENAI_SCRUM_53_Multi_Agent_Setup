@@ -4,7 +4,7 @@ import json
 
 class HotspotStrategy(QuestionStrategy):
 
-    def generate(self, analysis, number_of_questions):
+    def generate(self, analysis, number_of_questions=5, *args, **kwargs):
 
         prompt = f"""
 Generate {number_of_questions} hotspot educational activities

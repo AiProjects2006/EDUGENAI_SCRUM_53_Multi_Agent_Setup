@@ -4,7 +4,7 @@ import json
 
 class ApplicationBasedStrategy(QuestionStrategy):
 
-    def generate(self, analysis, number_of_questions):
+    def generate(self, analysis, number_of_questions=5, *args, **kwargs):
 
         prompt = f"""
 Generate {number_of_questions} application-based educational questions

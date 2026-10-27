@@ -6,17 +6,23 @@ class FillBlankStrategy(QuestionStrategy):
 
     def generate(self, analysis, number_of_questions=5, *args, **kwargs):
         activity_type = kwargs.get('activity_type', 'Fill in the Blank')
+        grade_level = kwargs.get('grade_level', 'Grade 3')
+        difficulty_level = kwargs.get('difficulty_level', 'EASY')
         if args and isinstance(args[0], str):
             activity_type = args[0]
         prompt = f"""
-You are an expert instructional designer creating Fill in the Blank questions.
+You are an expert instructional designer creating Fill in the Blank questions for school students.
 
-Generate exactly {number_of_questions} {activity_type} Fill in the Blank question(s) based ONLY on the analyzed lesson below.
+TARGET AUDIENCE: {grade_level} students
+DIFFICULTY LEVEL: {difficulty_level}
+
+Generate exactly {number_of_questions} {activity_type} Fill in the Blank question(s) based on the analyzed lesson below.
 
 ANALYZED LESSON:
 {analysis}
 
 Rules:
+- Adapt sentence structure and vocabulary to be appropriate for {grade_level} students at {difficulty_level} difficulty.
 - Each question must be a complete sentence taken or adapted directly from the analyzed lesson.
 - Replace exactly one key term, concept, or fact per sentence with a blank written as "______".
 - The blanked term must be a single word or short phrase (no more than 3 words) that is essential to the sentence's meaning.

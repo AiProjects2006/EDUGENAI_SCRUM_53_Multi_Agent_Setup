@@ -29,7 +29,7 @@ EDUCATIONAL_CONTENT_ROOT_ID = "1UrzYTDOdnyDbp0SLGqh6jCmofogU6be8"
 KNOWN_FOLDERS = {
     "Mathematics": {
         "folder_id": "1-KHQWfxdjzGr1XV97VdMykGpfeoltpCX",
-        "aliases": ["mathematics", "math", "maths"],
+        "aliases": ["mathematics", "mathematica", "math", "maths"],
         "grades": {
             "Grade 3": "1IL6bSf4FzS4iiS6yxLegHhgO2iFgvSXD",
             "Grade 4": "19tSaT5vC4TDPVhXcHvw4EvIfvKHT4I1I",
@@ -38,7 +38,7 @@ KNOWN_FOLDERS = {
     },
     "ICT": {
         "folder_id": "1PSNx4hZzIMXN1jvc3ynKCBVYmXcjBVpx",
-        "aliases": ["ict", "information and communication technology", "computer science"],
+        "aliases": ["ict", "information and communication technology", "computer science", "it", "computing"],
         "grades": {
             "Grade 3": "1SW-WP0LqgBunagiGloO-mKML5J-TTLCc",
             "Grade 4": "16kO6xiBjGc0bhM3WRAvRNftAyPtVBvcO",
@@ -46,16 +46,12 @@ KNOWN_FOLDERS = {
         }
     },
     "Environmental Studies": {
-        # PASTE REAL ENVIRONMENTAL STUDIES ROOT FOLDER ID HERE:
         "folder_id": "1TTi3VBavBSAW46SCDEM-Kxfik84HxrcT",
-        "aliases": ["environmental studies", "environmental_studies", "environment", "env", "science"],
+        "aliases": ["environmental studies", "environmental_studies", "environment", "env", "science", "general science", "biology"],
         "grades": {
-            # PASTE REAL ENVIRONMENTAL STUDIES GRADE 3 FOLDER ID HERE:
-            "Grade 3": "1TTi3VBavBSAW46SCDEM-Kxfik84HxrcT",
-            # PASTE REAL ENVIRONMENTAL STUDIES GRADE 4 FOLDER ID HERE:
-            "Grade 4": "1TTi3VBavBSAW46SCDEM-Kxfik84HxrcT",
-            # PASTE REAL ENVIRONMENTAL STUDIES GRADE 5 FOLDER ID HERE:
-            "Grade 5": "1TTi3VBavBSAW46SCDEM-Kxfik84HxrcT",
+            "Grade 3": "1xYpCH7uBLYYGhUniWu5F_8doyk3iq52a",
+            "Grade 4": "1XslqvuwfAjyYWpiAdAvC2gb8WzwRE6oK",
+            "Grade 5": "16FdnkEjGTLSPicBYdsXg-_L49uiWR2n5",
         }
     }
 }
@@ -67,7 +63,7 @@ def normalize_subject(subject_input: str) -> str:
         return "Mathematics"
     s = subject_input.strip().lower()
     for canon, data in KNOWN_FOLDERS.items():
-        if s == canon.lower() or s in data["aliases"] or canon.lower() in s:
+        if s == canon.lower() or s in data["aliases"] or any(alias in s for alias in data["aliases"]):
             return canon
     return subject_input.strip()
 
@@ -76,7 +72,7 @@ def normalize_grade(grade_input: str) -> str:
     """Normalize grade to: Grade 3, Grade 4, or Grade 5."""
     if not grade_input:
         return "Grade 3"
-    g = grade_input.strip()
+    g = str(grade_input).strip()
     match = re.search(r"[3-5]", g)
     if match:
         return f"Grade {match.group(0)}"
@@ -275,84 +271,130 @@ def upload_pdf_to_google_drive(file_content: bytes, filename: str, subject: str,
 def search_pdf(subject: str, topic: str, grade: str = None) -> str:
     """
     Search Google Drive for a PDF using subject, topic, and optional grade.
-    Returns the Google Drive file ID.
+    Returns the Google Drive file ID or local file reference.
     """
     canonical_subject = normalize_subject(subject)
+    canonical_grade = normalize_grade(grade) if grade else "Grade 3"
     service = get_drive_service()
 
-    # If grade is specified, search the grade subfolder first
-    if grade:
-        canonical_grade = normalize_grade(grade)
-        subj_data = KNOWN_FOLDERS.get(canonical_subject, {})
-        grade_folder_id = subj_data.get("grades", {}).get(canonical_grade)
+    subj_data = KNOWN_FOLDERS.get(canonical_subject, {})
+    grade_folder_id = subj_data.get("grades", {}).get(canonical_grade)
 
-        if grade_folder_id:
-            pdf_query = (
+    # 1. Search inside the target Grade folder
+    if grade_folder_id:
+        try:
+            # 1a. Topic-specific PDF in grade folder
+            q_topic = (
                 f"'{grade_folder_id}' in parents and "
-                f"(name contains '{topic}' or mimeType='application/pdf') and "
+                f"name contains '{topic}' and "
+                f"(mimeType='application/pdf' or name contains '.pdf') and "
                 "trashed=false"
             )
-            results = service.files().list(
-                q=pdf_query,
-                fields="files(id,name,mimeType)",
+            res_topic = service.files().list(
+                q=q_topic,
+                fields="files(id, name, mimeType)",
                 supportsAllDrives=True,
                 includeItemsFromAllDrives=True
             ).execute()
-            files = results.get("files", [])
+            files = res_topic.get("files", [])
             if files:
+                print(f"Found topic PDF in {canonical_grade} folder: {files[0]['name']} (ID: {files[0]['id']})")
                 return files[0]["id"]
 
-    # Search in subject folder
-    folder_query = (
-        f"(name='{canonical_subject}' or name='{canonical_subject.replace(' ', '_')}') and "
-        "mimeType='application/vnd.google-apps.folder' and "
-        "trashed=false"
-    )
+            # 1b. Any PDF in the grade folder
+            q_any = (
+                f"'{grade_folder_id}' in parents and "
+                f"(mimeType='application/pdf' or name contains '.pdf') and "
+                "trashed=false"
+            )
+            res_any = service.files().list(
+                q=q_any,
+                fields="files(id, name, mimeType)",
+                supportsAllDrives=True,
+                includeItemsFromAllDrives=True
+            ).execute()
+            files = res_any.get("files", [])
+            if files:
+                print(f"Found course PDF in {canonical_grade} folder: {files[0]['name']} (ID: {files[0]['id']})")
+                return files[0]["id"]
+        except Exception as e:
+            print(f"Grade folder search note: {e}")
 
-    folders = service.files().list(
-        q=folder_query,
-        fields="files(id,name)",
-        supportsAllDrives=True,
-        includeItemsFromAllDrives=True
-    ).execute()
-
-    if not folders["files"]:
-        raise Exception(f"Subject folder '{canonical_subject}' not found.")
-
-    subject_folder_id = folders["files"][0]["id"]
-
-    # Search for PDF inside subject folder
-    pdf_query = (
-        f"'{subject_folder_id}' in parents and "
-        f"name contains '{topic}' and "
-        "trashed=false"
-    )
-
-    results = service.files().list(
-        q=pdf_query,
-        fields="files(id,name,mimeType)",
-        supportsAllDrives=True,
-        includeItemsFromAllDrives=True
-    ).execute()
-
-    files = results.get("files", [])
-
-    if not files:
-        # Check subfolders (like Grade3, Grade4, Grade5)
-        sub_query = f"'{subject_folder_id}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false"
-        subfolders = service.files().list(q=sub_query, fields="files(id, name)").execute().get("files", [])
-        for sub in subfolders:
-            sub_pdf_query = f"'{sub['id']}' in parents and (name contains '{topic}' or mimeType='application/pdf') and trashed=false"
-            sub_res = service.files().list(q=sub_pdf_query, fields="files(id, name)").execute().get("files", [])
-            if sub_res:
-                return sub_res[0]["id"]
-
-        raise Exception(
-            f"No PDF found for topic '{topic}' in subject '{canonical_subject}'."
+    # 2. Search inside the parent Subject folder
+    subject_folder_id = subj_data.get("folder_id")
+    if not subject_folder_id:
+        folder_query = (
+            f"(name='{canonical_subject}' or name='{canonical_subject.replace(' ', '_')}') and "
+            "mimeType='application/vnd.google-apps.folder' and "
+            "trashed=false"
         )
+        folders = service.files().list(
+            q=folder_query,
+            fields="files(id, name)",
+            supportsAllDrives=True,
+            includeItemsFromAllDrives=True
+        ).execute().get("files", [])
+        if folders:
+            subject_folder_id = folders[0]["id"]
 
-    print("Found:", files[0]["name"])
-    return files[0]["id"]
+    if subject_folder_id:
+        try:
+            # 2a. Topic match in subject folder
+            q_subj_topic = (
+                f"'{subject_folder_id}' in parents and "
+                f"name contains '{topic}' and "
+                f"(mimeType='application/pdf' or name contains '.pdf') and "
+                "trashed=false"
+            )
+            res_subj_topic = service.files().list(
+                q=q_subj_topic,
+                fields="files(id, name, mimeType)",
+                supportsAllDrives=True,
+                includeItemsFromAllDrives=True
+            ).execute().get("files", [])
+            if res_subj_topic:
+                print(f"Found topic PDF in {canonical_subject} folder: {res_subj_topic[0]['name']}")
+                return res_subj_topic[0]["id"]
+
+            # 2b. Any PDF directly in subject folder
+            q_subj_any = (
+                f"'{subject_folder_id}' in parents and "
+                f"(mimeType='application/pdf' or name contains '.pdf') and "
+                "trashed=false"
+            )
+            res_subj_any = service.files().list(
+                q=q_subj_any,
+                fields="files(id, name, mimeType)",
+                supportsAllDrives=True,
+                includeItemsFromAllDrives=True
+            ).execute().get("files", [])
+            if res_subj_any:
+                print(f"Found PDF in {canonical_subject} folder: {res_subj_any[0]['name']}")
+                return res_subj_any[0]["id"]
+
+            # 2c. Check all subfolders under subject folder
+            sub_query = f"'{subject_folder_id}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false"
+            subfolders = service.files().list(q=sub_query, fields="files(id, name)", supportsAllDrives=True, includeItemsFromAllDrives=True).execute().get("files", [])
+            for sub in subfolders:
+                sub_pdf_query = f"'{sub['id']}' in parents and (mimeType='application/pdf' or name contains '.pdf') and trashed=false"
+                sub_res = service.files().list(q=sub_pdf_query, fields="files(id, name)", supportsAllDrives=True, includeItemsFromAllDrives=True).execute().get("files", [])
+                if sub_res:
+                    print(f"Found PDF in subfolder {sub['name']}: {sub_res[0]['name']}")
+                    return sub_res[0]["id"]
+        except Exception as e:
+            print(f"Subject folder search note: {e}")
+
+    # 3. Check local backup storage (uploaded_content/{grade}/{subject}/*.pdf)
+    local_grade_dir = LOCAL_UPLOADS_DIR / canonical_grade.replace(" ", "") / canonical_subject.replace(" ", "_")
+    if local_grade_dir.exists():
+        local_pdfs = list(local_grade_dir.glob("*.pdf"))
+        if local_pdfs:
+            print(f"Found local backup PDF: {local_pdfs[0]}")
+            return f"local:{local_pdfs[0].resolve()}"
+
+    raise Exception(
+        f"No PDF found for topic '{topic}' in subject '{canonical_subject}' (grade: '{canonical_grade}')."
+    )
 
 
 def _download(request) -> bytes:
@@ -382,7 +424,12 @@ def _extract_pdf_text(content: bytes) -> str:
 
 
 def read_google_drive(file_id: str) -> str:
-    """Download a Drive file and return lesson content as text."""
+    """Download a Drive file (or read local file) and return lesson content as text."""
+    if str(file_id).startswith("local:"):
+        local_path = Path(str(file_id).split("local:", 1)[1])
+        if local_path.exists():
+            return _extract_pdf_text(local_path.read_bytes())
+        raise FileNotFoundError(f"Local file not found: {local_path}")
 
     service = get_drive_service()
 
@@ -401,7 +448,7 @@ def read_google_drive(file_id: str) -> str:
             fileId=file_id,
             mimeType=export_type
         )
-        return _download(request).decode("utf-8") #converted to a Python string using:
+        return _download(request).decode("utf-8")
 
     request = service.files().get_media(fileId=file_id)
     content = _download(request)
@@ -410,7 +457,7 @@ def read_google_drive(file_id: str) -> str:
         return _extract_pdf_text(content)
 
     if mime_type.startswith("text/"):
-        return content.decode("utf-8") #Convert the downloaded bytes into normal readable text using UTF-8 encoding.
+        return content.decode("utf-8")
 
     raise ValueError(
         f"Unsupported Drive file type: {mime_type} ({name})"
