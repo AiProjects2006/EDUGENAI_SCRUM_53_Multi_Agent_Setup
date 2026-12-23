@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 # ---------------- MCQ ----------------
 
 class MCQQuestion(BaseModel):
-    type: Literal["MCQ", "mcq", "Quiz", "QUIZ", "TimedQuiz", "TIMED_QUIZ"] = "MCQ"
+    type: Literal["MCQ", "mcq"] = "MCQ"
     question: str
     options: List[str] = []
     answer: Optional[str] = None
@@ -50,7 +50,8 @@ class MatchingQuestion(BaseModel):
 class SortingQuestion(BaseModel):
     type: Literal["Sorting", "SORTING", "sorting"] = "Sorting"
     question: str
-    sortMode: Optional[str] = "sequence"
+    sortMode: Optional[str] = "category"
+    categories: Optional[List[str]] = None
     items: Optional[List[str]] = None
     correctOrder: Optional[List[str]] = None
     correctGroups: Optional[Dict[str, List[str]]] = None
@@ -95,21 +96,10 @@ class PollQuestion(BaseModel):
 # ---------------- Short Answer ----------------
 
 class ShortAnswerQuestion(BaseModel):
-    type: Literal["ShortAnswer", "SHORT_ANSWER", "short_answer", "ChallengeQuiz", "CHALLENGE_QUIZ"] = "ShortAnswer"
+    type: Literal["ShortAnswer", "SHORT_ANSWER", "short_answer"] = "ShortAnswer"
     question: str
     expectedAnswer: Optional[str] = None
     answer: Optional[str] = None
-    keywords: Optional[List[str]] = None
-
-
-# ---------------- Structured Essay ----------------
-
-class StructuredEssayQuestion(BaseModel):
-    type: Literal["StructuredEssay", "ESSAY", "STRUCTURED_ESSAY", "essay"] = "StructuredEssay"
-    question: str
-    expectedAnswer: Optional[str] = None
-    answer: Optional[str] = None
-    passage: Optional[str] = None
     keywords: Optional[List[str]] = None
 
 
@@ -120,6 +110,7 @@ class HotspotQuestion(BaseModel):
     question: str
     imageDescription: Optional[str] = None
     correctRegion: Optional[str] = None
+    regions: Optional[List[Dict[str, Any]]] = None
     feedback: Optional[str] = None
     imageUrl: Optional[str] = None
     options: Optional[List[str]] = None

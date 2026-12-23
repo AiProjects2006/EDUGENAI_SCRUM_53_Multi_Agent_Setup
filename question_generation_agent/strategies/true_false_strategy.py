@@ -1,6 +1,5 @@
 from question_generation_agent.strategies.question_strategy import QuestionStrategy
-from question_generation_agent.openai_client import ask_llm
-import json
+from question_generation_agent.openai_client import ask_llm, parse_json_response
 
 
 class TrueFalseStrategy(QuestionStrategy):
@@ -9,6 +8,8 @@ class TrueFalseStrategy(QuestionStrategy):
         activity_type = kwargs.get('activity_type', 'True/False')
         grade_level = kwargs.get('grade_level', 'Grade 3')
         difficulty_level = kwargs.get('difficulty_level', 'EASY')
+        subject = kwargs.get('subject', '')
+        topic = kwargs.get('topic', '')
         if args and isinstance(args[0], str):
             activity_type = args[0]
 
@@ -17,6 +18,8 @@ You are an expert instructional designer creating True/False questions for schoo
 
 TARGET AUDIENCE: {grade_level} students
 DIFFICULTY LEVEL: {difficulty_level}
+SUBJECT: {subject}
+TOPIC: {topic}
 
 Generate exactly {number_of_questions} {activity_type} question(s) based on the analyzed content below.
 
@@ -50,6 +53,4 @@ Format:
 """
 
         response = ask_llm(prompt)
-
-        return json.loads(response)
-
+        return parse_json_response(response)

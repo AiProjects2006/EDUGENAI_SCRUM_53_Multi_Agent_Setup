@@ -19,7 +19,6 @@ from question_validation_agent.strategies.grammar_validation_strategy import Gra
 from answer_evaluation_agent.strategies.mcq_strategy import MCQStrategy as EvaluationStrategy
 
 
-
 class WorkflowManager:
 
     def __init__(self):
@@ -55,13 +54,13 @@ class WorkflowManager:
         # Question Generation Agent
         # Select Strategy (supporting standard enums and formatted strings)
         norm_type = "".join(c for c in str(activity_type).upper() if c.isalnum())
-        if norm_type in ["MCQ", "QUIZ", "TIMEDQUIZ"]:
-            self.question_agent.strategy = MCQStrategy()
+        if norm_type in ["MCQ"]:
+            self.question_agent.set_strategy(MCQStrategy())
 
         elif norm_type in ["FILLINTHEBLANKS", "FILLBLANK", "FILLBLANKS"]:
-            self.question_agent.strategy = FillBlankStrategy()
+            self.question_agent.set_strategy(FillBlankStrategy())
 
-        elif norm_type in ["MATCHING", "MATCHTHEFOLLOWING"]:
+        elif norm_type in ["MATCHING", "MATCHTHEFOLLOWING", "MATCHFOLLOWING"]:
             self.question_agent.set_strategy(MatchingStrategy())
 
         elif norm_type in ["SORTING"]:
@@ -74,9 +73,9 @@ class WorkflowManager:
             self.question_agent.set_strategy(PollStrategy())
 
         elif norm_type in ["TRUEFALSE", "TF"]:
-            self.question_agent.strategy = TrueFalseStrategy()
+            self.question_agent.set_strategy(TrueFalseStrategy())
 
-        elif norm_type in ["SHORTANSWER", "STRUCTUREDESSAY", "ESSAY", "CHALLENGEQUIZ"]:
+        elif norm_type in ["SHORTANSWER"]:
             self.question_agent.set_strategy(ShortAnswerStrategy())
 
         elif norm_type in ["HOTSPOT", "HOTSPOTACTIVITY"]:
@@ -90,7 +89,7 @@ class WorkflowManager:
 
         else:
             # Fallback to MCQ rather than failing
-            self.question_agent.strategy = MCQStrategy()
+            self.question_agent.set_strategy(MCQStrategy())
 
         questions = self.question_agent.generate(
             analysis,
@@ -110,17 +109,8 @@ class WorkflowManager:
         return validated_questions
 
     def evaluate(self, student_answer, correct_answer):
-
-        #print("========== Answer Evaluation Agent ==========")
-
         result = self.answer_agent.evaluate(
             student_answer,
             correct_answer
         )
-
-        #print("Student Answer :", student_answer)
-        #print("Correct Answer :", correct_answer)
-        #print("Score :", result.score)
-        #print("Feedback :", result.feedback)
-
         return result

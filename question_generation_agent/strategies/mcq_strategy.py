@@ -1,6 +1,6 @@
 from question_generation_agent.strategies.question_strategy import QuestionStrategy
-from question_generation_agent.openai_client import ask_llm
-import json
+from question_generation_agent.openai_client import ask_llm, parse_json_response
+
 
 class MCQStrategy(QuestionStrategy):
 
@@ -52,4 +52,4 @@ Format:
 ]
 """
         response = ask_llm(prompt)
-        return json.loads(response)
+        return parse_json_response(response)

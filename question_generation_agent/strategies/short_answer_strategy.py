@@ -1,18 +1,22 @@
 from question_generation_agent.strategies.question_strategy import QuestionStrategy
-from question_generation_agent.openai_client import ask_llm
-import json
+from question_generation_agent.openai_client import ask_llm, parse_json_response
+
 
 class ShortAnswerStrategy(QuestionStrategy):
 
     def generate(self, analysis, number_of_questions=5, *args, **kwargs):
         grade_level = kwargs.get('grade_level', 'Grade 3')
         difficulty_level = kwargs.get('difficulty_level', 'EASY')
+        subject = kwargs.get('subject', '')
+        topic = kwargs.get('topic', '')
 
         prompt = f"""
 You are an expert instructional designer creating short-answer educational questions for school students.
 
 TARGET AUDIENCE: {grade_level} students
 DIFFICULTY LEVEL: {difficulty_level}
+SUBJECT: {subject}
+TOPIC: {topic}
 
 Generate exactly {number_of_questions} short-answer question(s) based on the following lesson content.
 
@@ -47,5 +51,8 @@ Format:
 """
 
         response = ask_llm(prompt)
-
-        return json.loads(response)
+        data = parse_json_response(response)
+        for q in data:
+            if isinstance(q, dict) and q.get("expectedAnswer") and not q.get("answer"):
+                q["answer"] = q["expectedAnswer"]
+        return data

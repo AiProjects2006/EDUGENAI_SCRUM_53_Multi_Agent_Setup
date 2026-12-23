@@ -1,6 +1,7 @@
 from question_generation_agent.strategies.question_strategy import QuestionStrategy
-from question_generation_agent.openai_client import ask_llm
-import json
+from question_generation_agent.openai_client import ask_llm, parse_json_response
+import re
+
 
 class FillBlankStrategy(QuestionStrategy):
 
@@ -8,13 +9,18 @@ class FillBlankStrategy(QuestionStrategy):
         activity_type = kwargs.get('activity_type', 'Fill in the Blank')
         grade_level = kwargs.get('grade_level', 'Grade 3')
         difficulty_level = kwargs.get('difficulty_level', 'EASY')
+        subject = kwargs.get('subject', '')
+        topic = kwargs.get('topic', '')
         if args and isinstance(args[0], str):
             activity_type = args[0]
+
         prompt = f"""
 You are an expert instructional designer creating Fill in the Blank questions for school students.
 
 TARGET AUDIENCE: {grade_level} students
 DIFFICULTY LEVEL: {difficulty_level}
+SUBJECT: {subject}
+TOPIC: {topic}
 
 Generate exactly {number_of_questions} {activity_type} Fill in the Blank question(s) based on the analyzed lesson below.
 
@@ -42,5 +48,16 @@ Example:
 """
 
         response = ask_llm(prompt)
-        return json.loads(response)
-
+        data = parse_json_response(response)
+        for q in data:
+            if isinstance(q, dict) and q.get("question"):
+                q_str = str(q["question"])
+                if "___" not in q_str and q.get("answer"):
+                    ans = str(q["answer"]).strip()
+                    if ans and re.search(re.escape(ans), q_str, flags=re.IGNORECASE):
+                        q["question"] = re.sub(re.escape(ans), "______", q_str, count=1, flags=re.IGNORECASE)
+                    else:
+                        q["question"] = q_str.rstrip(".") + ": ______."
+                else:
+                    q["question"] = re.sub(r"_{2,}", "______", q_str)
+        return data

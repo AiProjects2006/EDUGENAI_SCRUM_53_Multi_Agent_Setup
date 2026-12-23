@@ -223,6 +223,167 @@
             "description": "Passes custom text in lessonContent directly to Content Analysis agent."
           },
           "response": []
+        },
+        {
+          "name": "Generate Matching - ICT Grade 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"ICT\",\n  \"topic\": \"Input and Output Devices\",\n  \"activityType\": \"MATCHING\",\n  \"numberOfQuestions\": 4,\n  \"difficultyLevel\": \"EASY\",\n  \"gradeLevel\": \"GRADE_3\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates term-to-definition or concept matching activity pairs."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Sorting - Mathematics Grade 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Mathematics\",\n  \"topic\": \"Ordering Numbers and Operations\",\n  \"activityType\": \"SORTING\",\n  \"numberOfQuestions\": 3,\n  \"difficultyLevel\": \"MEDIUM\",\n  \"gradeLevel\": \"GRADE_4\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates sequential ordering / sorting activity items."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Drag and Drop - Environmental Studies Grade 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Environmental Studies\",\n  \"topic\": \"Living and Non-Living Things\",\n  \"activityType\": \"DRAG_AND_DROP\",\n  \"numberOfQuestions\": 3,\n  \"difficultyLevel\": \"EASY\",\n  \"gradeLevel\": \"GRADE_3\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates interactive categorization and drag-and-drop items."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Problem Solving - Mathematics Grade 5",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Mathematics\",\n  \"topic\": \"Fractions and Word Problems\",\n  \"activityType\": \"PROBLEM_SOLVING\",\n  \"numberOfQuestions\": 2,\n  \"difficultyLevel\": \"HARD\",\n  \"gradeLevel\": \"GRADE_5\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates multi-step mathematical problem solving exercises with hints."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Application Based - Environmental Studies Grade 5",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Environmental Studies\",\n  \"topic\": \"Water Conservation and Rainwater Harvesting\",\n  \"activityType\": \"APPLICATION_BASED\",\n  \"numberOfQuestions\": 2,\n  \"difficultyLevel\": \"MEDIUM\",\n  \"gradeLevel\": \"GRADE_5\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates real-world contextual application questions."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Poll - Science Grade 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Environmental Studies\",\n  \"topic\": \"Healthy Food Habits\",\n  \"activityType\": \"POLL\",\n  \"numberOfQuestions\": 2,\n  \"difficultyLevel\": \"EASY\",\n  \"gradeLevel\": \"GRADE_4\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates interactive classroom pulse / opinion poll questions."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Hotspot Activity - ICT Grade 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"ICT\",\n  \"topic\": \"Computer Motherboard Components\",\n  \"activityType\": \"HOTSPOT\",\n  \"numberOfQuestions\": 2,\n  \"difficultyLevel\": \"MEDIUM\",\n  \"gradeLevel\": \"GRADE_4\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/generate-activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate-activity"]
+            },
+            "description": "Generates image / hotspot identification target activities."
+          },
+          "response": []
         }
       ]
     },

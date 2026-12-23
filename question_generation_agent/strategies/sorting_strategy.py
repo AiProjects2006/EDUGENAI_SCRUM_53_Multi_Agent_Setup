@@ -1,55 +1,44 @@
-import json
-
 from question_generation_agent.strategies.question_strategy import QuestionStrategy
-from question_generation_agent.openai_client import ask_llm
+from question_generation_agent.openai_client import ask_llm, parse_json_response
 
 
 class SortingStrategy(QuestionStrategy):
 
     def generate(self, analysis, number_of_questions=5, *args, **kwargs):
+        grade_level = kwargs.get("grade_level", "Grade 3")
+        difficulty_level = kwargs.get("difficulty_level", "EASY")
+        subject = kwargs.get("subject", "")
+        topic = kwargs.get("topic", "")
 
         prompt = f"""
-Generate {number_of_questions} educational sorting activities
-from the following content:
+You are an expert instructional designer creating Category Sorting educational activities for school students.
+
+TARGET AUDIENCE: {grade_level} students
+DIFFICULTY LEVEL: {difficulty_level}
+SUBJECT: {subject}
+TOPIC: {topic}
+
+Generate exactly {number_of_questions} category-sorting question(s) from the following content:
 
 {analysis}
 
-There are TWO allowed sorting types:
+Rules:
+- Adapt concepts and vocabulary for {grade_level} students at {difficulty_level} difficulty.
+- Each sorting question must define 2 or 3 clear, meaningful categories in "correctGroups", with a total of 4 to 6 items across those categories.
+- List all items (in mixed order) inside "items".
+- Set "sortMode" to "category".
+- Do not reuse identical categories and items across questions.
+- Return ONLY valid JSON without markdown or explanations.
 
-1. sequence
-   Students arrange items in the correct order.
-
-2. category
-   Students place items into the correct categories.
-
-Return ONLY valid JSON.
-
-For sequence sorting use:
-
+Format:
 [
   {{
-    "question": "Arrange the stages in the correct order.",
-    "sortMode": "sequence",
-    "items": [
-      "Step C",
-      "Step A",
-      "Step B"
-    ],
-    "correctOrder": [
-      "Step A",
-      "Step B",
-      "Step C"
-    ],
-    "correctGroups": null
-  }}
-]
-
-For category sorting use:
-
-[
-  {{
-    "question": "Sort the following into the correct categories.",
+    "question": "Sort the following items into the correct categories.",
     "sortMode": "category",
+    "categories": [
+      "Raw Materials",
+      "Products"
+    ],
     "items": [
       "Carbon Dioxide",
       "Oxygen",
@@ -69,12 +58,23 @@ For category sorting use:
     }}
   }}
 ]
-
-Return only JSON.
-Do not include markdown.
-Do not include ```json.
-Do not include explanations.
 """
 
         response = ask_llm(prompt)
-        return json.loads(response)
+        data = parse_json_response(response)
+        for q in data:
+            if isinstance(q, dict):
+                groups = q.get("correctGroups")
+                if isinstance(groups, dict) and groups:
+                    q["sortMode"] = "category"
+                    if not q.get("categories"):
+                        q["categories"] = list(groups.keys())
+                    if not q.get("items"):
+                        all_items = []
+                        for grp_items in groups.values():
+                            if isinstance(grp_items, list):
+                                all_items.extend(grp_items)
+                        q["items"] = all_items
+                elif q.get("correctOrder"):
+                    q["sortMode"] = "sequence"
+        return data
